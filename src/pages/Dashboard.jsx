@@ -8,6 +8,7 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [sessions, setSessions] = useState([]);
+  const [skills, setSkills] = useState([]);
   const [showAddSkill, setShowAddSkill] = useState(false);
   const [newSkill, setNewSkill] = useState({ name: '', level: 'Beginner', price_per_hour: 0 });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,15 +23,16 @@ const Dashboard = () => {
     if (!user?.id) return alert("Please log in to add a skill");
     setIsSubmitting(true);
     try {
-      await axios.post('http://localhost:5000/api/skills', {
+      const res = await axios.post('http://localhost:5000/api/skills', {
         user_id: user.id,
         name: newSkill.name,
         level: newSkill.level,
         type: 'offered',
         price_per_hour: parseFloat(newSkill.price_per_hour) || 0
       });
-      alert("Skill natively added to database! It will now appear on the Browse page.");
+      setSkills(prev => [...prev, res.data]);
       setShowAddSkill(false);
+      setNewSkill({ name: '', level: 'Beginner', price_per_hour: 0 });
     } catch(err) {
       console.error("Backend Error payload:", err.response?.data);
       const serverErr = err.response?.data?.error || err.message;
@@ -44,12 +46,19 @@ const Dashboard = () => {
     const fetchUserDashboard = async () => {
       if (!user?.id) return;
       try {
-        const res = await axios.get(`http://localhost:5000/api/sessions/user/${user.id}`);
-        if (res.data && res.data.length > 0) {
-          setSessions(res.data);
+        const [sessionsRes, skillsRes] = await Promise.all([
+          axios.get(`http://localhost:5000/api/sessions/user/${user.id}`).catch(() => ({ data: [] })),
+          axios.get(`http://localhost:5000/api/skills/user/${user.id}`).catch(() => ({ data: [] }))
+        ]);
+        
+        if (sessionsRes.data && sessionsRes.data.length > 0) {
+          setSessions(sessionsRes.data);
+        }
+        if (skillsRes.data) {
+          setSkills(skillsRes.data);
         }
       } catch (err) {
-        console.warn("Backend unavailable, showing default static sessions.", err.message);
+        console.warn("Backend unavailable for dashboard details.", err.message);
       }
     };
     fetchUserDashboard();
@@ -123,8 +132,12 @@ const Dashboard = () => {
             )}
 
             <div className="space-y-3">
-              <SkillBadge name="React.js" level="Advanced" price="25" />
-              <SkillBadge name="Node.js" level="Intermediate" />
+              {skills.filter(s => s.type === 'offered').map(skill => (
+                <SkillBadge key={skill.id} name={skill.name} level={skill.level} price={skill.price_per_hour} />
+              ))}
+              {skills.filter(s => s.type === 'offered').length === 0 && (
+                <p className="text-slate-400 text-sm">No skills added yet.</p>
+              )}
             </div>
           </div>
 

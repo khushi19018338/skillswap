@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 
 const Signup = () => {
   const [formData, setFormData] = useState({ firstName: '', lastName: '', email: '', password: '' });
+  const [error, setError] = useState('');
   const { signup } = useAuth();
   const navigate = useNavigate();
 
@@ -11,11 +12,16 @@ const Signup = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.firstName || !formData.email || !formData.password) return;
-    signup(formData);
-    navigate('/dashboard');
+    setError('');
+    try {
+      await signup(formData);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   return (
@@ -26,6 +32,8 @@ const Signup = () => {
           <p className="text-slate-400">Join the skill-swapping community</p>
         </div>
         
+        {error && <div className="mb-4 p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-100 text-sm">{error}</div>}
+
         <div className="bg-slate-800/50 backdrop-blur-sm p-8 rounded-2xl border border-slate-700 shadow-xl">
           <form className="space-y-5" onSubmit={handleSubmit}>
             <div className="grid grid-cols-2 gap-4">

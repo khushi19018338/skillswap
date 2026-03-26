@@ -22,9 +22,13 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await axios.post(`${API_URL}/auth/login`, { email, password });
       
-      // Successfully authenticated via Supabase/Express
+      const userId = res.data.user?.id || res.data.session?.user?.id;
+      if (!userId) {
+        throw new Error("Could not retrieve user session. Your email might need confirmation, or login failed.");
+      }
+      
       const validUser = { 
-        id: res.data.session?.user?.id || 1, 
+        id: userId, 
         email, 
         initials: email[0].toUpperCase(), 
         wallet: 150
@@ -34,20 +38,20 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('skillswap_user', JSON.stringify(validUser));
       return true;
     } catch (err) {
-      console.warn("Backend unavailable, falling back to mock UI session. Error:", err.message);
-      // Fallback for purely visual frontend demonstration
-      const dummyUser = { id: 1, email, initials: email[0].toUpperCase(), wallet: 150 };
-      setUser(dummyUser);
-      localStorage.setItem('skillswap_user', JSON.stringify(dummyUser));
-      return true;
+      const errorMsg = err.response?.data?.error || err.message;
+      throw new Error(errorMsg);
     }
   };
 
   const signup = async (userData) => {
     try {
       const res = await axios.post(`${API_URL}/auth/signup`, userData);
+      const userId = res.data.user?.id;
+      if (!userId) {
+        throw new Error("Registration succeeded but no User ID was returned.");
+      }
       const validUser = {
-        id: res.data.user?.id || Math.floor(Math.random() * 100),
+        id: userId,
         email: userData.email,
         initials: userData.firstName[0],
         wallet: 0
@@ -56,11 +60,8 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('skillswap_user', JSON.stringify(validUser));
       return true;
     } catch (err) {
-      console.warn("Backend unavailable, falling back to mock UI session. Error:", err.message);
-      const dummyUser = { id: Math.floor(Math.random() * 100), email: userData.email, initials: userData.firstName[0] || 'U', wallet: 0 };
-      setUser(dummyUser);
-      localStorage.setItem('skillswap_user', JSON.stringify(dummyUser));
-      return true;
+      const errorMsg = err.response?.data?.error || err.message;
+      throw new Error(errorMsg);
     }
   };
 
